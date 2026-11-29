@@ -60,7 +60,7 @@ export default function CommunityPage() {
   const [profileUser, setProfileUser] = useState(null)
 
   useEffect(() => {
-    document.title = 'Community & Paper Requests | TN Board Portal'
+    document.title = 'Community & Paper Requests | Hungry Learner'
   }, [])
 
   const fetchData = async (cat = activeTab, targetPage = 1) => {

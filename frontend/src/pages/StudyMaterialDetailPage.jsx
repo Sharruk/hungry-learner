@@ -240,7 +240,7 @@ export default function StudyMaterialDetailPage() {
       .then(res => {
         setMaterial(res)
         if (res?.title) {
-          document.title = `${res.title} | TN Board Portal`
+          document.title = `${res.title} | Hungry Learner`
         }
 
         // Load interactions

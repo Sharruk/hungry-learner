@@ -42,7 +42,7 @@ export default function MyContributionsPage() {
   }
 
   useEffect(() => {
-    document.title = 'My Contributions | TN Board Portal'
+    document.title = 'My Contributions | Hungry Learner'
     if (isAuthenticated) {
       fetchSubmissions()
     }

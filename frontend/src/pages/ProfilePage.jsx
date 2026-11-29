@@ -33,7 +33,7 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
-    document.title = 'My Profile & Account | TN Board Portal'
+    document.title = 'My Profile & Account | Hungry Learner'
     if (isAuthenticated) {
       loadProfile()
     }

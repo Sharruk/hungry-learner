@@ -19,7 +19,7 @@ class RootResponse(BaseModel):
         "json_schema_extra": {
             "examples": [
                 {
-                    "name": "TN Board Portal API",
+                    "name": "Hungry Learner API",
                     "version": "2.0.0",
                     "environment": "development",
                     "docs": "/docs",

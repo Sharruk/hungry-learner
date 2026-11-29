@@ -118,7 +118,7 @@ export default function LoginPage() {
               </svg>
             </div>
             <h1 className="text-2xl font-bold text-white">Access Denied</h1>
-            <p className="text-gray-400 text-sm mt-1">TN Board Learning Platform</p>
+            <p className="text-gray-400 text-sm mt-1">Hungry Learner</p>
           </div>
 
           <div className="bg-white rounded-2xl shadow-2xl p-8">
@@ -152,7 +152,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-gray-500 text-xs mt-6">
-            TN State Board Learning Platform — Admin Only
+            Hungry Learner — Admin Only
           </p>
         </div>
       </div>
@@ -170,7 +170,7 @@ export default function LoginPage() {
             </svg>
           </div>
           <h1 className="text-2xl font-bold text-white">Admin Login</h1>
-          <p className="text-gray-400 text-sm mt-1">TN Board Learning Platform</p>
+          <p className="text-gray-400 text-sm mt-1">Hungry Learner</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-8">
@@ -214,7 +214,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-gray-500 text-xs mt-6">
-          TN State Board Learning Platform — Admin Only
+          Hungry Learner — Admin Only
         </p>
       </div>
     </div>

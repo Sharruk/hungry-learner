@@ -143,7 +143,7 @@ export default function AdminLayout() {
           </svg>
         </div>
         <div>
-          <p className="text-white font-bold text-sm leading-tight">TN Board Admin</p>
+          <p className="text-white font-bold text-sm leading-tight">Hungry Learner Admin</p>
           <p className="text-gray-400 text-xs">Management Panel</p>
         </div>
       </div>
