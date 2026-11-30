@@ -212,11 +212,18 @@ class WhatsAppWebhookService:
         lease_seconds: Optional[int] = None,
         inbound_handler: Optional[Callable[[Dict[str, Any]], Awaitable[str]]] = None,
         outbound_dispatcher: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        message_id: Optional[str] = None,
     ) -> Dict[str, int]:
         """
         Claim pending or expired-lease events via SKIP LOCKED and execute recovery/processing.
         Never retries DISPATCH_STARTED outbound rows (marks AMBIGUOUS to avoid duplicate PDFs).
         """
+        normalized_msg_id: Optional[str] = None
+        if message_id is not None:
+            normalized_msg_id = message_id.strip()
+            if not normalized_msg_id:
+                raise ValueError("message_id must not be blank.")
+
         settings = get_settings()
         if getattr(settings, "WHATSAPP_ENABLED", False) is not True:
             logger.info("WHATSAPP_ENABLED is false; skipping pending event processing (kill switch active).")
@@ -231,7 +238,11 @@ class WhatsAppWebhookService:
 
         effective_lease = lease_seconds if lease_seconds is not None else getattr(settings, "WHATSAPP_LEASE_SEC", 60)
 
-        claimed_events = self._event_repo.claim_pending_events(limit=limit, lease_seconds=effective_lease)
+        claimed_events = self._event_repo.claim_pending_events(
+            limit=limit,
+            lease_seconds=effective_lease,
+            message_id=normalized_msg_id,
+        )
         stats = {
             "claimed": len(claimed_events),
             "completed": 0,

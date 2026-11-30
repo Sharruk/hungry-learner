@@ -9,7 +9,7 @@ Provides:
 import hmac
 import json
 import logging
-from typing import Annotated, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import PlainTextResponse
@@ -68,11 +68,52 @@ def verify_webhook(
     )
 
 
+def _extract_inbound_message_ids(payload: Dict[str, Any]) -> List[str]:
+    """Extract deduplicated valid inbound message IDs from a Meta webhook payload."""
+    seen: set[str] = set()
+    ordered_ids: List[str] = []
+    entries = payload.get("entry")
+    if not isinstance(entries, list):
+        return ordered_ids
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        changes = entry.get("changes")
+        if not isinstance(changes, list):
+            continue
+        for change in changes:
+            if not isinstance(change, dict):
+                continue
+            value = change.get("value")
+            if not isinstance(value, dict):
+                continue
+            messages = value.get("messages")
+            if not isinstance(messages, list):
+                continue
+            for msg in messages:
+                if not isinstance(msg, dict):
+                    continue
+                wamid = msg.get("id")
+                phone = msg.get("from")
+                if (
+                    isinstance(wamid, str)
+                    and wamid.strip()
+                    and isinstance(phone, str)
+                    and phone.strip()
+                ):
+                    clean_id = wamid.strip()
+                    if clean_id not in seen:
+                        seen.add(clean_id)
+                        ordered_ids.append(clean_id)
+    return ordered_ids
+
+
 @router.post(
     "/webhook",
     status_code=status.HTTP_200_OK,
     summary="Meta WhatsApp incoming event receiver",
-    description="Verifies signature, durably persists incoming messages and status updates, then acknowledges Meta.",
+    description="Verifies signature, durably persists incoming messages and status updates, processes eligible inbound messages immediately, then acknowledges Meta.",
 )
 async def receive_webhook_event(
     request: Request,
@@ -81,7 +122,7 @@ async def receive_webhook_event(
 ) -> dict:
     """
     Handle Meta's POST webhook event.
-    Commits persistence BEFORE returning HTTP 200; never uses in-memory BackgroundTasks.
+    Commits persistence BEFORE processing or returning HTTP 200; never uses in-memory BackgroundTasks.
     """
     settings = get_settings()
     app_secret = getattr(settings, "WHATSAPP_APP_SECRET", "")
@@ -124,6 +165,21 @@ async def receive_webhook_event(
             detail="Failed to persist webhook event.",
         ) from exc
 
+    # 4. Immediate event-driven processing (when WHATSAPP_ENABLED=true)
+    #    Runs after durable commit so failures never erase persisted events and
+    #    Meta still receives HTTP 200. Duplicate retries can resume eligible events.
+    if getattr(settings, "WHATSAPP_ENABLED", False) is True:
+        for msg_id in _extract_inbound_message_ids(payload):
+            try:
+                await webhook_service.process_pending_events(limit=1, message_id=msg_id)
+            except Exception as exc:
+                logger.error(
+                    "Immediate WhatsApp processing failed for message_id=%s (event remains persisted for recovery): %s",
+                    msg_id,
+                    exc,
+                    exc_info=True,
+                )
+
     return {"status": "ok", **stats}
 
 
@@ -136,6 +192,7 @@ async def receive_webhook_event(
 async def process_pending_events(
     x_cron_secret: Annotated[Optional[str], Header(alias="X-Cron-Secret")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    message_id: Annotated[Optional[str], Query(min_length=1)] = None,
     db: Session = Depends(get_db),
 ) -> dict:
     """Claim and process pending/expired-lease events using SKIP LOCKED."""
@@ -148,8 +205,17 @@ async def process_pending_events(
             detail="Unauthorized internal processing request.",
         )
 
+    normalized_msg_id: Optional[str] = None
+    if message_id is not None:
+        normalized_msg_id = message_id.strip()
+        if not normalized_msg_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="message_id must not be blank.",
+            )
+
     webhook_service = WhatsAppWebhookService(db)
-    stats = await webhook_service.process_pending_events(limit=limit)
+    stats = await webhook_service.process_pending_events(limit=limit, message_id=normalized_msg_id)
     return {"status": "ok", **stats}
 
 

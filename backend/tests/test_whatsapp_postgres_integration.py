@@ -176,6 +176,30 @@ def test_skip_locked_multi_worker_claims_disjoint_events(pg_engine):
     assert len(set(all_claimed)) == 10  # Zero duplicate claims
 
 
+def test_targeted_claim_pending_events_by_message_id(pg_engine):
+    SessionLocal = sessionmaker(bind=pg_engine)
+    with SessionLocal() as db:
+        repo = WhatsAppEventRepository(db)
+        repo.ingest_event("wamid.t.1", "9198", {"id": "wamid.t.1"}, commit=False)
+        repo.ingest_event("wamid.t.2", "9198", {"id": "wamid.t.2"}, commit=False)
+        repo.ingest_event("wamid.t.3", "9198", {"id": "wamid.t.3"}, commit=False)
+        db.commit()
+
+        # Blank message_id rejected
+        with pytest.raises(ValueError, match="message_id must not be blank"):
+            repo.claim_pending_events(message_id="   ")
+
+        # Non-existent message_id claims nothing
+        assert repo.claim_pending_events(message_id="wamid.does.not.exist") == []
+
+        # Claim only wamid.t.2; wamid.t.1 and wamid.t.3 remain untouched & claimable
+        targeted = repo.claim_pending_events(limit=20, lease_seconds=60, message_id="wamid.t.2")
+        assert [e["message_id"] for e in targeted] == ["wamid.t.2"]
+
+        remaining = repo.claim_pending_events(limit=20, lease_seconds=60)
+        assert [e["message_id"] for e in remaining] == ["wamid.t.1", "wamid.t.3"]
+
+
 def test_duplicate_inbound_unmatched_reconciliation_and_rollback(pg_engine):
     SessionLocal = sessionmaker(bind=pg_engine)
     now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
@@ -443,3 +467,31 @@ def test_ambiguous_and_meta_accepted_cannot_resend_or_refund(pg_engine):
             db.execute(text("SELECT outbound_count FROM whatsapp_monthly_usage WHERE year_month = '2026-11'")).scalar()
             == 12
         )
+
+
+def test_duplicate_webhook_resumes_eligible_event_and_skips_completed_or_leased(pg_engine):
+    SessionLocal = sessionmaker(bind=pg_engine)
+
+    # 1. Initial webhook persists wamid.retry.1 as RECEIVED (simulating crash before processing)
+    with SessionLocal() as db:
+        repo = WhatsAppEventRepository(db)
+        assert repo.ingest_event("wamid.retry.1", "919833333333", {"type": "text"}, commit=True) is True
+
+        # Duplicate webhook detects existing row and does NOT insert a second row
+        assert repo.ingest_event("wamid.retry.1", "919833333333", {"type": "text"}, commit=True) is False
+        count = db.execute(text("SELECT COUNT(*) FROM whatsapp_webhook_events WHERE message_id = 'wamid.retry.1'")).scalar()
+        assert count == 1
+
+        # Retry can claim and resume the eligible RECEIVED event (with 60s lease)
+        claimed = repo.claim_pending_events(limit=1, lease_seconds=60, message_id="wamid.retry.1")
+        assert len(claimed) == 1
+        assert claimed[0]["message_id"] == "wamid.retry.1"
+
+        # While leased (locked_until > NOW()), another duplicate retry CANNOT claim it concurrently
+        claimed_while_leased = repo.claim_pending_events(limit=1, lease_seconds=60, message_id="wamid.retry.1")
+        assert claimed_while_leased == []
+
+        # Once marked COMPLETED, subsequent duplicate retries CANNOT claim or re-process it
+        repo.mark_status("wamid.retry.1", "COMPLETED", redact_payload=True, commit=True)
+        claimed_after_done = repo.claim_pending_events(limit=1, lease_seconds=60, message_id="wamid.retry.1")
+        assert claimed_after_done == []

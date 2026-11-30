@@ -59,14 +59,27 @@ class WhatsAppEventRepository:
             self._db.commit()
         return row is not None
 
-    def claim_pending_events(self, limit: int = 20, lease_seconds: int = 60) -> List[Dict[str, Any]]:
+    def claim_pending_events(
+        self,
+        limit: int = 20,
+        lease_seconds: int = 60,
+        message_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
         """
         Atomically claim pending or expired-lease events for processing using SKIP LOCKED.
+        When message_id is provided, filters to that exact event inside the candidates CTE.
         """
+        normalized_msg_id: Optional[str] = None
+        if message_id is not None:
+            normalized_msg_id = message_id.strip()
+            if not normalized_msg_id:
+                raise ValueError("message_id must not be blank.")
+
         now = datetime.now(timezone.utc)
         new_lease = now + timedelta(seconds=lease_seconds)
+        msg_filter = "AND message_id = :msg_id\n" if normalized_msg_id is not None else ""
         stmt = text(
-            """
+            f"""
             WITH candidates AS (
                 SELECT message_id
                 FROM whatsapp_webhook_events
@@ -77,6 +90,7 @@ class WhatsAppEventRepository:
                     'PROCESSING_OUTBOUND'
                 )
                   AND locked_until <= :now
+                  {msg_filter}
                 ORDER BY created_at ASC
                 LIMIT :limit
                 FOR UPDATE SKIP LOCKED
@@ -89,10 +103,11 @@ class WhatsAppEventRepository:
             RETURNING e.message_id, e.phone_number, e.raw_payload, e.status, e.created_at
             """
         )
-        rows = self._db.execute(
-            stmt,
-            {"now": now, "new_lease": new_lease, "limit": limit},
-        ).fetchall()
+        params: Dict[str, Any] = {"now": now, "new_lease": new_lease, "limit": limit}
+        if normalized_msg_id is not None:
+            params["msg_id"] = normalized_msg_id
+
+        rows = self._db.execute(stmt, params).fetchall()
         self._db.commit()
         return [dict(r._mapping) for r in rows]
 

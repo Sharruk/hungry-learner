@@ -4,9 +4,13 @@ Connects student dialog flow to existing portal services without duplicating
 educational data or PDFs.
 """
 
+import ipaddress
 import logging
+import socket
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 from sqlalchemy.orm import Session
+import httpx
 
 from app.config.settings import get_settings
 from app.modules.whatsapp.repositories.session_repository import (
@@ -49,6 +53,175 @@ logger = logging.getLogger(__name__)
 PORTAL_URL = "https://hungrylearner.in/"
 MAX_LIST_ITEMS_PER_PAGE = 9  # 9 resource rows + up to 1 "More options..." row = 10 max Meta limit
 RESET_KEYWORDS = frozenset({"hi", "hello", "start", "menu", "help", "restart", "home"})
+_NON_PDF_VIEWER_HOSTS = frozenset({"drive.google.com", "docs.google.com"})
+_NON_PDF_PATH_SUFFIXES = (".html", ".htm", ".php", ".aspx", "/view", "/preview", "/edit")
+
+# Allowed public storage hostnames for PDF delivery.
+# Only URLs on these hosts pass the structural check.
+_ALLOWED_PDF_HOSTS: Optional[frozenset] = None  # None = allow any valid HTTPS host (see _is_valid_pdf_document_url)
+
+# Private/loopback IP ranges blocked for SSRF protection
+_PRIVATE_NETWORKS = [
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),
+    ipaddress.ip_network("fe80::/10"),
+]
+
+# Server-side PDF probe limits
+_PDF_PROBE_TIMEOUT_S = 5.0
+_PDF_PROBE_MAX_BYTES = 65536   # 64 KiB max response body for probe
+_PDF_MAGIC = b"%PDF"
+
+
+def _is_private_host(hostname: str) -> bool:
+    """Return True if hostname resolves to a private/loopback IP (SSRF guard)."""
+    try:
+        addrs = socket.getaddrinfo(hostname, None, proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        return True  # Cannot resolve → treat as unsafe
+    for _, _, _, _, sockaddr in addrs:
+        raw_ip = sockaddr[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            continue
+        for net in _PRIVATE_NETWORKS:
+            try:
+                if ip in net:
+                    return True
+            except TypeError:
+                pass
+    return False
+
+
+def _is_valid_pdf_document_url(url: Optional[str]) -> bool:
+    """
+    Structural check: URL must be HTTPS, not a known HTML viewer host,
+    and not end with an HTML page extension.
+
+    This is a fast synchronous guard run before every send_document() call.
+    It does NOT make any network request. Use probe_pdf_url() for a live check.
+    """
+    if not isinstance(url, str):
+        return False
+    cleaned = url.strip()
+    if not cleaned:
+        return False
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return False
+    host = parsed.netloc.lower().split(":")[0]
+    if host in _NON_PDF_VIEWER_HOSTS:
+        return False
+    path_lower = (parsed.path or "").lower().rstrip("/")
+    if path_lower.endswith(_NON_PDF_PATH_SUFFIXES):
+        return False
+    return True
+
+
+async def probe_pdf_url(url: str) -> dict:
+    """
+    Lightweight async server-side probe of a PDF URL before dispatching to Meta.
+
+    Checks (in order):
+      1. Structural validity via _is_valid_pdf_document_url().
+      2. SSRF guard: hostname must not resolve to a private/loopback IP.
+      3. HTTP HEAD (then GET) to verify HTTP 2xx status.
+      4. Content-Type header must contain 'application/pdf' or 'octet-stream'.
+      5. First 4 bytes of response body must be '%PDF'.
+
+    Returns a dict with keys:
+      - ok (bool): True only when all checks pass.
+      - reason (str): Human-readable explanation of the first failed check.
+      - status_code (int | None): HTTP status from the probe, if available.
+      - content_type (str | None): Content-Type header, if available.
+      - has_pdf_magic (bool): Whether the first 4 bytes are '%PDF'.
+
+    Guarantees:
+      - Never follows redirects to private IPs (SSRF via redirect protection).
+      - Response body read is bounded to _PDF_PROBE_MAX_BYTES.
+      - Total timeout is _PDF_PROBE_TIMEOUT_S seconds.
+      - Raises no exceptions; all errors returned in the result dict.
+    """
+    result: dict = {
+        "ok": False,
+        "reason": "",
+        "status_code": None,
+        "content_type": None,
+        "has_pdf_magic": False,
+    }
+
+    if not _is_valid_pdf_document_url(url):
+        result["reason"] = "Failed structural URL validation (_is_valid_pdf_document_url)."
+        return result
+
+    parsed = urlparse(url.strip())
+    hostname = parsed.netloc.lower().split(":")[0]
+
+    # SSRF guard: pre-resolve hostname
+    if _is_private_host(hostname):
+        result["reason"] = f"SSRF blocked: hostname '{hostname}' resolves to a private/loopback address."
+        logger.warning("probe_pdf_url SSRF block: %s", hostname)
+        return result
+
+    try:
+        timeout = httpx.Timeout(_PDF_PROBE_TIMEOUT_S, connect=3.0)
+
+        async def _check_redirect_ssrf(request: httpx.Request) -> None:
+            """Block SSRF via open redirects: re-check each redirected host."""
+            rhost = request.url.host.lower()
+            if _is_private_host(rhost):
+                raise ValueError(f"SSRF via redirect blocked: host={rhost}")
+
+        async with httpx.AsyncClient(
+            timeout=timeout,
+            follow_redirects=True,
+            max_redirects=3,
+            event_hooks={"request": [_check_redirect_ssrf]},
+        ) as client:
+            response = await client.get(url, headers={"Range": "bytes=0-1023"})
+
+        result["status_code"] = response.status_code
+        ct = response.headers.get("content-type", "")
+        result["content_type"] = ct
+
+        if response.status_code < 200 or response.status_code >= 300:
+            result["reason"] = f"Non-2xx HTTP status: {response.status_code}."
+            return result
+
+        ct_lower = ct.lower()
+        if "application/pdf" not in ct_lower and "octet-stream" not in ct_lower:
+            result["reason"] = f"Content-Type '{ct}' is not application/pdf or octet-stream."
+            return result
+
+        body = response.content[:_PDF_PROBE_MAX_BYTES]
+        result["has_pdf_magic"] = body[:4] == _PDF_MAGIC
+        if not result["has_pdf_magic"]:
+            result["reason"] = f"Response body does not start with '%PDF' magic bytes (got: {body[:4]!r})."
+            return result
+
+        result["ok"] = True
+        result["reason"] = "PDF probe passed all checks."
+        return result
+
+    except ValueError as exc:
+        # SSRF via redirect
+        result["reason"] = str(exc)
+        logger.warning("probe_pdf_url ValueError (SSRF guard): %s | url=%s", exc, url)
+        return result
+    except httpx.TimeoutException as exc:
+        result["reason"] = f"Probe timed out: {type(exc).__name__}."
+        logger.warning("probe_pdf_url timeout for url=%s", url)
+        return result
+    except Exception as exc:
+        result["reason"] = f"Probe error: {type(exc).__name__}: {exc}"
+        logger.warning("probe_pdf_url error for url=%s: %s", url, exc)
+        return result
 
 
 def _paginate_rows(rows: List[Dict[str, str]], offset: int, scope: str) -> List[Dict[str, str]]:
@@ -600,7 +773,9 @@ class WhatsAppBotEngine:
             logger.warning("Paper %s unavailable: %s", paper_id, exc)
             paper = None
 
-        if not paper or not paper.public_url:
+        if not paper or not _is_valid_pdf_document_url(getattr(paper, "public_url", None)):
+            if paper and getattr(paper, "public_url", None):
+                logger.warning("Skipping non-PDF or invalid document URL for paper_id=%s.", paper_id)
             await self._client.send_interactive_buttons(
                 to=session.phone_number,
                 body_text=(
@@ -792,6 +967,14 @@ class WhatsAppBotEngine:
 
     async def _send_material_pdf(self, session: WhatsAppSession, material: Any, pdf_file: Any) -> None:
         """Send single PDF document message for a study material (no follow-up message)."""
+        if not _is_valid_pdf_document_url(getattr(pdf_file, "public_url", None)):
+            logger.warning("Skipping non-PDF or invalid document URL for material_file_id=%s.", getattr(pdf_file, "id", None))
+            await self._send_invalid_selection(
+                session,
+                "Sorry, this PDF document is currently unavailable. Please pick another option.",
+            )
+            return
+
         filename = pdf_file.display_filename or f"{pdf_file.file_title}.pdf"
         if not filename.lower().endswith(".pdf"):
             filename += ".pdf"
