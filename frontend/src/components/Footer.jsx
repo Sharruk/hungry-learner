@@ -4,7 +4,7 @@ export default function Footer() {
   return (
     <footer className="bg-gray-900 text-gray-400 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 mb-8">
           <div>
             <div className="flex items-center gap-2 mb-3">
               <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center">
@@ -52,6 +52,15 @@ export default function Footer() {
                 </svg>
                 Hungry Learner Channel
               </a>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-white font-semibold mb-3 text-sm">Legal</h4>
+            <div className="space-y-2">
+              <Link to="/privacy-policy" className="block text-sm hover:text-white transition-colors">Privacy Policy</Link>
+              <Link to="/terms-of-service" className="block text-sm hover:text-white transition-colors">Terms of Service</Link>
+              <Link to="/data-deletion" className="block text-sm hover:text-white transition-colors">Data Deletion</Link>
             </div>
           </div>
         </div>

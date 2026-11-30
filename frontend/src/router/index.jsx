@@ -23,6 +23,9 @@ import CommunityPage from '../pages/CommunityPage'
 import CommunityPostDetailPage from '../pages/CommunityPostDetailPage'
 import ProfilePage from '../pages/ProfilePage'
 import MyContributionsPage from '../pages/MyContributionsPage'
+import PrivacyPolicyPage from '../pages/PrivacyPolicyPage'
+import TermsOfServicePage from '../pages/TermsOfServicePage'
+import DataDeletionPage from '../pages/DataDeletionPage'
 
 import LoginPage from '../pages/admin/LoginPage'
 import DashboardPage from '../pages/admin/DashboardPage'
@@ -62,6 +65,9 @@ const router = createBrowserRouter([
       { path: 'profile', element: <ProfilePage /> },
       { path: 'my-contributions', element: <MyContributionsPage /> },
       { path: 'messages', element: <MessagesPage /> },
+      { path: 'privacy-policy', element: <PrivacyPolicyPage /> },
+      { path: 'terms-of-service', element: <TermsOfServicePage /> },
+      { path: 'data-deletion', element: <DataDeletionPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
