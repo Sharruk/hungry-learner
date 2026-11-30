@@ -70,10 +70,11 @@ def test_signature_verification_missing_header():
     assert verify_meta_signature(payload, "", secret) is False
 
 
-def test_signature_verification_bypass_when_unconfigured():
+def test_signature_verification_fails_closed_when_unconfigured():
     payload = b'{"test":"data"}'
-    # When app_secret is empty/unconfigured (e.g. dev/test mode), returns True
-    assert verify_meta_signature(payload, None, "") is True
+    # Missing/empty app_secret must always fail closed in all environments
+    assert verify_meta_signature(payload, None, "") is False
+    assert verify_meta_signature(payload, "sha256=abc", "", environment="development") is False
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -112,6 +113,22 @@ def test_webhook_get_verification_token_mismatch(monkeypatch):
     assert "Verification token mismatch" in res.json()["detail"]
 
 
+def test_webhook_get_missing_verify_token_fails_closed_in_dev(monkeypatch):
+    monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_VERIFY_TOKEN", "")
+    client = TestClient(app)
+
+    res = client.get(
+        "/api/v1/whatsapp/webhook",
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": "",
+            "hub.challenge": "1158201444",
+        },
+    )
+    assert res.status_code == 403
+
+
 def test_webhook_get_verification_invalid_mode(monkeypatch):
     monkeypatch.setattr(get_settings(), "WHATSAPP_VERIFY_TOKEN", "my-token")
     client = TestClient(app)
@@ -145,7 +162,8 @@ def test_webhook_post_rejects_invalid_signature(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_webhook_post_success_processes_message(monkeypatch):
-    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "")  # Allow in test
+    secret = "test-app-secret"
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", secret)
     client = TestClient(app)
 
     payload = {
@@ -173,12 +191,18 @@ async def test_webhook_post_success_processes_message(monkeypatch):
             }
         ],
     }
+    raw_body = json.dumps(payload).encode("utf-8")
+    sig = "sha256=" + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
 
     with patch(
         "app.modules.whatsapp.services.webhook_service.WhatsAppWebhookService.ingest_payload",
         return_value={"ingested": 1, "duplicates": 0, "malformed_skipped": 0, "statuses_updated": 0, "statuses_staged": 0, "statuses_duplicate": 0},
     ) as mock_ingest:
-        res = client.post("/api/v1/whatsapp/webhook", json=payload)
+        res = client.post(
+            "/api/v1/whatsapp/webhook",
+            content=raw_body,
+            headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig},
+        )
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
         assert res.json()["ingested"] == 1

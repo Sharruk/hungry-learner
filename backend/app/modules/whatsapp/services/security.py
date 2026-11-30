@@ -19,19 +19,12 @@ def verify_meta_signature(
     """
     Verify the X-Hub-Signature-256 header sent by Meta using the application secret.
 
-    Fail-closed in production: if environment == 'production' and app_secret is
-    missing/empty, verification ALWAYS returns False.
-    In non-production environments, missing app_secret logs a warning and allows
-    local test execution without live Meta credentials.
+    Always fails closed in all environments: if app_secret is missing/empty,
+    verification ALWAYS returns False.
     """
-    is_production = (environment or "").strip().lower() == "production"
-
     if not app_secret or not app_secret.strip():
-        if is_production:
-            logger.error("WHATSAPP_APP_SECRET is missing in production; rejecting webhook request (fail-closed).")
-            return False
-        logger.warning("WHATSAPP_APP_SECRET is not configured in %s mode. Webhook signature verification bypassed.", environment)
-        return True
+        logger.error("WHATSAPP_APP_SECRET is missing in %s mode; rejecting webhook request (fail-closed).", environment)
+        return False
 
     if not signature_header or not signature_header.strip():
         logger.warning("Missing X-Hub-Signature-256 header in incoming Meta webhook.")

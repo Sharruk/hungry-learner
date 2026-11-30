@@ -6,6 +6,7 @@ Provides:
   - POST /api/v1/whatsapp/internal/process-pending: Protected recovery/processing endpoint
 """
 
+import hmac
 import json
 import logging
 from typing import Annotated, Optional
@@ -41,26 +42,26 @@ def verify_webhook(
 ) -> Response:
     """
     Handle Meta's GET verification request.
-    Fail-closed in production when WHATSAPP_VERIFY_TOKEN is missing or mismatched.
+    Always fails closed when WHATSAPP_VERIFY_TOKEN is missing or mismatched.
     """
     settings = get_settings()
-    expected_token = getattr(settings, "WHATSAPP_VERIFY_TOKEN", "")
-    is_production = (getattr(settings, "ENVIRONMENT", "development") or "").strip().lower() == "production"
+    expected_token = (getattr(settings, "WHATSAPP_VERIFY_TOKEN", "") or "").strip()
 
     logger.info("WhatsApp GET verification attempt: hub.mode=%s", hub_mode)
 
-    if hub_mode == "subscribe":
-        if expected_token and expected_token.strip():
-            if hub_verify_token == expected_token:
-                logger.info("WhatsApp webhook verified successfully.")
-                return PlainTextResponse(content=hub_challenge or "", status_code=status.HTTP_200_OK)
-        elif not is_production and hub_challenge:
-            logger.warning("WHATSAPP_VERIFY_TOKEN unconfigured in non-production; accepting challenge.")
-            return PlainTextResponse(content=hub_challenge, status_code=status.HTTP_200_OK)
-        elif is_production:
-            logger.error("WHATSAPP_VERIFY_TOKEN is missing in production; rejecting verification (fail-closed).")
+    if (
+        hub_mode == "subscribe"
+        and expected_token
+        and hub_verify_token
+        and hmac.compare_digest(hub_verify_token.encode("utf-8"), expected_token.encode("utf-8"))
+    ):
+        logger.info("WhatsApp webhook verified successfully.")
+        return PlainTextResponse(content=hub_challenge or "", status_code=status.HTTP_200_OK)
 
-    logger.warning("WhatsApp webhook verification failed: token mismatch or invalid mode.")
+    if not expected_token:
+        logger.error("WHATSAPP_VERIFY_TOKEN is missing; rejecting webhook verification (fail-closed).")
+    else:
+        logger.warning("WhatsApp webhook verification failed: token mismatch or invalid mode.")
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Verification token mismatch or invalid mode.",

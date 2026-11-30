@@ -56,6 +56,59 @@ def test_webhook_get_fail_closed_in_production_when_verify_token_missing(monkeyp
     assert res.status_code == 403
 
 
+def test_security_fail_closed_in_development_when_app_secret_missing():
+    payload = b'{"object":"whatsapp_business_account","entry":[]}'
+    assert verify_meta_signature(payload, None, "", environment="development") is False
+    assert verify_meta_signature(payload, "sha256=abc", "   ", environment="development") is False
+
+
+def test_webhook_get_fail_closed_in_development_when_verify_token_missing(monkeypatch):
+    monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_VERIFY_TOKEN", "")
+    client = TestClient(app)
+
+    res = client.get(
+        "/api/v1/whatsapp/webhook",
+        params={"hub.mode": "subscribe", "hub.verify_token": "", "hub.challenge": "9999"},
+    )
+    assert res.status_code == 403
+
+
+def test_webhook_post_fail_closed_in_development_when_app_secret_missing(monkeypatch):
+    monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "")
+    client = TestClient(app)
+
+    raw_body = json.dumps(_sample_text_payload("wamid.nosecret")).encode("utf-8")
+    res = client.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw_body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert res.status_code == 401
+
+
+def test_webhook_post_rejects_missing_and_invalid_signature_in_development(monkeypatch):
+    monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "dev-test-secret")
+    client = TestClient(app)
+
+    raw_body = json.dumps(_sample_text_payload("wamid.badsig")).encode("utf-8")
+    res_missing = client.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw_body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert res_missing.status_code == 401
+
+    res_invalid = client.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw_body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": "sha256=deadbeef"},
+    )
+    assert res_invalid.status_code == 401
+
+
 def test_cron_secret_verification():
     assert verify_cron_secret("my-cron-secret", "my-cron-secret") is True
     assert verify_cron_secret("wrong", "my-cron-secret") is False
@@ -126,38 +179,53 @@ def test_ingest_valid_and_duplicate_message():
     mock_db.commit.assert_called_once()
 
 
+def _sign_body(raw_body: bytes, secret: str = "dev-test-secret") -> str:
+    return "sha256=" + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+
+
 def test_webhook_post_malformed_json_returns_400(monkeypatch):
     monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
-    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "dev-test-secret")
     client = TestClient(app)
 
+    raw_body = b"{not-valid-json"
     res = client.post(
         "/api/v1/whatsapp/webhook",
-        content=b"{not-valid-json",
-        headers={"Content-Type": "application/json"},
+        content=raw_body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(raw_body)},
     )
     assert res.status_code == 400
 
 
 def test_webhook_post_non_list_entry_returns_400(monkeypatch):
     monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
-    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "dev-test-secret")
     client = TestClient(app)
 
-    res = client.post("/api/v1/whatsapp/webhook", json={"entry": "bad"})
+    raw_body = json.dumps({"entry": "bad"}).encode("utf-8")
+    res = client.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw_body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(raw_body)},
+    )
     assert res.status_code == 400
 
 
 def test_webhook_post_db_failure_returns_500_not_200(monkeypatch):
     monkeypatch.setattr(get_settings(), "ENVIRONMENT", "development")
-    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "")
+    monkeypatch.setattr(get_settings(), "WHATSAPP_APP_SECRET", "dev-test-secret")
 
     mock_db = MagicMock()
     mock_db.commit.side_effect = RuntimeError("DB connection lost")
     app.dependency_overrides[get_db] = lambda: mock_db
     try:
         client = TestClient(app)
-        res = client.post("/api/v1/whatsapp/webhook", json=_sample_text_payload("wamid.err"))
+        raw_body = json.dumps(_sample_text_payload("wamid.err")).encode("utf-8")
+        res = client.post(
+            "/api/v1/whatsapp/webhook",
+            content=raw_body,
+            headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(raw_body)},
+        )
         assert res.status_code == 500
         mock_db.rollback.assert_called_once()
     finally:
