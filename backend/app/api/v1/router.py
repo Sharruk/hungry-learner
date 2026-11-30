@@ -28,6 +28,7 @@ from app.api.v1.endpoints.study_materials import router as study_materials_route
 from app.api.v1.endpoints.subjects import router as subjects_router
 from app.api.v1.endpoints.submissions import router as submissions_router
 from app.api.v1.endpoints.user_profile import router as user_profile_router
+from app.modules.whatsapp.api.webhook import router as whatsapp_router
 
 router = APIRouter()
 
@@ -54,3 +55,4 @@ router.include_router(admin_team_chat_router)
 router.include_router(admin_roles_router)
 router.include_router(admin_users_router)
 router.include_router(admin_outbox_router)
+router.include_router(whatsapp_router)

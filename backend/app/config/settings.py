@@ -96,6 +96,31 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     BACKEND_URL: str = "http://localhost:8000"
 
+    # ------------------------------------------------------------------ #
+    # Meta WhatsApp Business Cloud API
+    # ------------------------------------------------------------------ #
+    WHATSAPP_ENABLED: bool = False
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_APP_SECRET: str = ""
+    WHATSAPP_API_VERSION: str = "v21.0"
+
+    # ------------------------------------------------------------------ #
+    # WhatsApp Quota, Rate Limiting, Durability & Retention
+    # ------------------------------------------------------------------ #
+    WHATSAPP_MONTHLY_HARD_CAP: int = 950
+    WHATSAPP_WARNING_THRESHOLD: int = 850
+    WHATSAPP_BILLING_TIMEZONE: str = ""       # Must be explicitly configured & verified against Meta WABA (e.g. "Asia/Kolkata" or "UTC")
+    WHATSAPP_USER_DAILY_LIMIT: int = 20
+    WHATSAPP_INVALID_COOLDOWN_SEC: int = 10
+    WHATSAPP_SESSION_TTL_MIN: int = 15
+    WHATSAPP_LEASE_SEC: int = 60
+    WHATSAPP_SERVICE_WINDOW_MIN: int = 1435   # 23h 55m (5-min safety margin inside Meta's 24h window)
+    WHATSAPP_EVENT_RETENTION_DAYS: int = 7
+    WHATSAPP_FAILED_RETENTION_DAYS: int = 30
+    WHATSAPP_CRON_SECRET: str = ""
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
