@@ -31,8 +31,8 @@ Thank you for your interest in contributing! This guide explains everything you 
 ### Clone and Install
 
 ```bash
-git clone https://github.com/Sharruk/hungry-learner.git
-cd hungry-learner/frontend
+git clone https://github.com/Sharruk/tn-board-portal.git
+cd tn-board-portal/frontend
 npm install
 ```
 
@@ -228,4 +228,4 @@ Before marking your PR as ready for review, confirm:
 
 ## Questions?
 
-Open a [GitHub Discussion](https://github.com/Sharruk/hungry-learner/discussions) in the **Q&A** category.
+Open a [GitHub Discussion](https://github.com/Sharruk/tn-board-portal/discussions) in the **Q&A** category.

@@ -266,7 +266,7 @@ export default function PaperDetailPage() {
         setPaper(p)
         setDownloadCount(p.download_count ?? 0)
         if (p?.title) {
-          document.title = `${p.title} | Hungry Learner`
+          document.title = `${p.title} | TN Board Portal`
         }
 
         // Anonymous Analytics Tracking

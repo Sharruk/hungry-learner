@@ -11,7 +11,7 @@ The platform uses a two-tier operational model:
 ```mermaid
 flowchart TD
     subgraph Production ["Production Environment (Vercel)"]
-        PROD_CLIENT["React 18 SPA (Vite)<br/>hungrylearner.in"]
+        PROD_CLIENT["React 18 SPA (Vite)<br/>tn-board-portal.vercel.app"]
         PROD_API["FastAPI Backend<br/>(Serverless Function /api/index.py)"]
         PROD_CRON["Vercel Cron / Scheduler<br/>POST /api/v1/admin/outbox/process"]
 
@@ -48,7 +48,7 @@ flowchart TD
 ## 2. Production Vercel Deployment
 
 In production, frontend and backend are deployed together as a unified monorepo on Vercel:
-- **Project URL**: `https://hungrylearner.in`
+- **Project URL**: `https://tn-board-portal.vercel.app`
 - **Frontend**: Static React build output in `frontend/dist`.
 - **Backend**: FastAPI app served via serverless Python entry point at `api/index.py`.
 - **Routing**: `vercel.json` maps `/api/(.*)`, `/docs`, `/openapi.json`, and `/health` to `api/index.py`, and all other paths to `/index.html` for client-side React Router navigation.
@@ -63,7 +63,7 @@ In production, frontend and backend are deployed together as a unified monorepo 
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend | Supabase service-role secret key (for server-side Storage cleanup). |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Backend | Complete JSON string content of the Firebase service account key. |
 | `ADMIN_EMAIL` | Backend | Primary Super Admin email (`hungrylearner786@gmail.com`). |
-| `CORS_ORIGINS` | Backend | Allowed origins (`https://hungrylearner.in,https://www.hungrylearner.in`). |
+| `CORS_ORIGINS` | Backend | Allowed origins (`https://tn-board-portal.vercel.app`). |
 | `ENVIRONMENT` | Backend | Set to `production`. |
 | `LOG_LEVEL` | Backend | Set to `INFO`. |
 | `VITE_SUPABASE_URL` | Frontend | Embedded in client for public file downloads and real-time. |
@@ -124,8 +124,8 @@ The worker polls the `storage_outbox` table using `SELECT FOR UPDATE SKIP LOCKED
 ## 5. Monitoring and Verification
 
 ### Health Endpoints:
-- `GET https://hungrylearner.in/health`
-- `GET https://hungrylearner.in/api/v1/health`
+- `GET https://tn-board-portal.vercel.app/health`
+- `GET https://tn-board-portal.vercel.app/api/v1/health`
 
 ### Outbox Queue Inspection:
 - `GET /api/v1/admin/outbox/status` (Admin only)

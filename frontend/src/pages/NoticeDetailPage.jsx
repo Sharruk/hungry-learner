@@ -204,7 +204,7 @@ export default function NoticeDetailPage() {
         setDownloadCount(n.download_count ?? 0)
         setViewCount(n.view_count ?? 0)
         if (n?.title) {
-          document.title = `${n.title} | Official Notices | Hungry Learner`
+          document.title = `${n.title} | Official Notices | TN Board Portal`
         }
         // Increment view count (fire-and-forget)
         recordNoticeView(n.id)

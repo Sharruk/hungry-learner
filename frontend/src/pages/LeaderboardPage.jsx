@@ -30,7 +30,7 @@ export default function LeaderboardPage() {
   }
 
   useEffect(() => {
-    document.title = 'Community Contributors Leaderboard | Hungry Learner'
+    document.title = 'Community Contributors Leaderboard | TN Board Portal'
     fetchLeaderboardData()
     if (isAuthenticated) {
       getMyProfile().then(setMyProfile).catch(() => {})

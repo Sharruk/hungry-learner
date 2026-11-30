@@ -54,7 +54,7 @@ In development (both inside Docker and locally), the browser interacts exclusive
 - This guarantees the browser never attempts to connect directly to internal Docker service names, completely avoiding CORS and DNS resolution issues on the host.
 
 In production (Vercel):
-- Frontend and backend share the same origin (`https://hungrylearner.in`).
+- Frontend and backend share the same origin (`https://tn-board-portal.vercel.app`).
 - `apiFetch()` in `src/lib/api.js` uses relative paths (`/api/v1/...`), ensuring zero CORS preflight overhead and seamless serverless routing.
 
 ---

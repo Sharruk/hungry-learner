@@ -93,7 +93,7 @@ def create_app() -> FastAPI:
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
         description=(
-            "Hungry Learner Backend API. "
+            "TN Board Portal Backend API. "
             "Serves Tamil Nadu State Board exam papers and study resources."
         ),
         docs_url="/docs",

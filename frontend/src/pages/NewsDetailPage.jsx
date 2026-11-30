@@ -129,7 +129,7 @@ export default function NewsDetailPage() {
         setArticle(a)
         setViewCount(a.view_count ?? 0)
         if (a?.title) {
-          document.title = `${a.title} | Education News | Hungry Learner`
+          document.title = `${a.title} | Education News | TN Board Portal`
         }
         recordNewsView(a.id)
         setViewCount(c => c + 1)
@@ -156,7 +156,7 @@ export default function NewsDetailPage() {
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
 
       {/* SEO meta — basic title update */}
-      <title>{article.title} | Hungry Learner News</title>
+      <title>{article.title} | TN Board News</title>
 
       {/* Breadcrumb */}
       <Breadcrumb items={[

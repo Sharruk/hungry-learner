@@ -183,7 +183,7 @@ export default function CommunityPostDetailPage() {
     try {
       const data = await getCommunityPost(id)
       setPost(data)
-      document.title = `${data.title} | Community | Hungry Learner`
+      document.title = `${data.title} | Community | TN Board Portal`
     } catch (err) {
       setError(err.message || 'Discussion not found or failed to load.')
     } finally {

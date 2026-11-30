@@ -1,10 +1,10 @@
-# Hungry Learner
+# TN Board Portal
 
 <div align="center">
 
 **A centralized, community-driven digital education platform by Hungry Learner for Tamil Nadu State Board students (Classes 9–12).**
 
-[![Live Site](https://img.shields.io/badge/Live%20Site-hungrylearner.in-black?style=for-the-badge&logo=vercel)](https://hungrylearner.in/)
+[![Live Site](https://img.shields.io/badge/Live%20Site-tn--board--portal.vercel.app-black?style=for-the-badge&logo=vercel)](https://tn-board-portal.vercel.app/)
 [![React](https://img.shields.io/badge/React-18.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-5.4.10-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -14,7 +14,7 @@
 [![Firebase](https://img.shields.io/badge/Firebase-Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com)
 [![Docker](https://img.shields.io/badge/Docker-Compose%20Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com)
 
-### 🌐 [Visit Live Portal → hungrylearner.in](https://hungrylearner.in/)
+### 🌐 [Visit Live Portal → tn-board-portal.vercel.app](https://tn-board-portal.vercel.app/)
 
 </div>
 
@@ -134,8 +134,8 @@ In production, the platform runs as a unified monorepo on Vercel:
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/Sharruk/hungry-learner.git
-cd hungry-learner
+git clone https://github.com/Sharruk/tn-board-portal.git
+cd tn-board-portal
 ```
 
 ### 2. Configure Environment Files

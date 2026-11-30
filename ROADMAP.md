@@ -109,4 +109,4 @@ The following are explicitly **out of scope** for the foreseeable future:
 
 ---
 
-> This roadmap is maintained by the project owner. To propose a roadmap item, open a [GitHub Discussion](https://github.com/Sharruk/hungry-learner/discussions).
+> This roadmap is maintained by the project owner. To propose a roadmap item, open a [GitHub Discussion](https://github.com/Sharruk/tn-board-portal/discussions).

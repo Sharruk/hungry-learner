@@ -16,7 +16,7 @@ const CATEGORIES = [
   { id: 'material_request', label: 'Material Request', icon: '📄', desc: 'Request missing question papers or answer keys' },
   { id: 'submission_status', label: 'Submission Status', icon: '🔍', desc: 'Inquire about paper you submitted for review' },
   { id: 'report_problem', label: 'Report a Problem', icon: '⚠️', desc: 'Report incorrect content, bad PDF, or broken link' },
-  { id: 'feedback', label: 'Feedback', icon: '💡', desc: 'Suggestions to improve Hungry Learner' },
+  { id: 'feedback', label: 'Feedback', icon: '💡', desc: 'Suggestions to improve TN Board Portal' },
   { id: 'other', label: 'Other', icon: '💬', desc: 'Any other question or inquiry' },
 ]
 
@@ -57,7 +57,7 @@ export default function MessagesPage() {
   const messagesEndRef = useRef(null)
 
   useEffect(() => {
-    document.title = 'Messages & Support | Hungry Learner'
+    document.title = 'Messages & Support | TN Board Portal'
   }, [])
 
   // Auto-scroll to bottom of active conversation
@@ -217,7 +217,7 @@ export default function MessagesPage() {
           </div>
           <h1 className="text-2xl font-extrabold text-gray-900 mb-2">Student &amp; Contributor Helpdesk</h1>
           <p className="text-gray-600 text-sm leading-relaxed mb-6">
-            Sign in with your Google account to communicate directly with Hungry Learner administrators, request missing question papers, or check your contribution review statuses.
+            Sign in with your Google account to communicate directly with TN Board administrators, request missing question papers, or check your contribution review statuses.
           </p>
           <button
             onClick={signInWithGoogle}
@@ -254,7 +254,7 @@ export default function MessagesPage() {
               <span>💬</span> Messages &amp; Support
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-              Contact Hungry Learner administrators for material requests, submission questions, and problem reports.
+              Contact TN Board administrators for material requests, submission questions, and problem reports.
             </p>
           </div>
 
@@ -434,7 +434,7 @@ export default function MessagesPage() {
                           <div className="space-y-1">
                             <div className={`flex items-center gap-2 ${isAdmin ? 'justify-start' : 'justify-end'}`}>
                               <span className="text-[11px] font-bold text-gray-700">
-                                {isAdmin ? (m.sender_name || 'Hungry Learner Admin') : 'You'}
+                                {isAdmin ? (m.sender_name || 'TN Board Admin') : 'You'}
                               </span>
                               <span className="text-[10px] text-gray-400">
                                 {fmtTime(m.created_at)}
@@ -464,7 +464,7 @@ export default function MessagesPage() {
                       type="text"
                       value={replyText}
                       onChange={e => setReplyText(e.target.value)}
-                      placeholder="Type your message to Hungry Learner Admin…"
+                      placeholder="Type your message to TN Board Admin…"
                       disabled={sendingReply}
                       className="flex-1 text-xs sm:text-sm border border-gray-200 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white"
                     />
@@ -490,7 +490,7 @@ export default function MessagesPage() {
                 <span className="text-4xl mb-3">💬</span>
                 <h3 className="text-base font-bold text-gray-700 mb-1">Select a Conversation</h3>
                 <p className="text-xs text-gray-400 max-w-sm">
-                  Choose a conversation from the sidebar or click "New Conversation" to contact the Hungry Learner Admin team.
+                  Choose a conversation from the sidebar or click "New Conversation" to contact the TN Board Admin team.
                 </p>
               </div>
             )}
