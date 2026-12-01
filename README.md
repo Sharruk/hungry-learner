@@ -401,6 +401,16 @@ In production, frontend and backend deploy as a single unified application on **
 
 ---
 
+## 15. WhatsApp Cloud API Integration
+
+The platform includes a Meta WhatsApp Cloud API integration allowing students to browse published question papers, answer keys, and study materials via interactive WhatsApp menus and receive published PDFs directly.
+
+- **Production Webhook Route**: `/api/v1/whatsapp/webhook` (`GET` for Meta verification handshake, `POST` for HMAC-SHA256–verified inbound messages and delivery status updates).
+- **Backend Processing**: The FastAPI backend (`backend/app/modules/whatsapp/`) handles signature verification, durable PostgreSQL event persistence, session state management, quota enforcement, and outbound Meta Graph API dispatch.
+- **Production Hosting**: Vercel hosts the production FastAPI serverless API (`/api/index.py`), routing `/api/(.*)` requests to the webhook endpoint.
+
+---
+
 <div align="center">
 
 **Hungry Learner** — Empowering students through open digital education.
